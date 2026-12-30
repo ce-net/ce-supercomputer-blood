@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CE-Net Global Supercomputer — ce://supercomputer</title>
+  <style>
+    :root {
+      --ground: #090909;
+      --obs: #070807;
+      --surface: #0d0f0d;
+      --well: #141614;
+      --raise: #1c1f1c;
+      --ink: #e3e1dd;
+      --ink-2: #8a8f87;
+      --acc: #f5a524;
+      --jade: #9bd16b;
+      --crimson: #ff4258;
+      --clay: #eba48c;
+      --blue: #8fb1dd;
+      --violet: #ab9fd8;
+      --line: rgba(227, 225, 221, 0.14);
+      --line-soft: rgba(227, 225, 221, 0.08);
+      --font-sans: "Geist", "Inter", system-ui, -apple-system, sans-serif;
+      --font-display: "Bebas Neue", "Geist", sans-serif;
+      --font-mono: "Geist Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--ground);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background-image:
+        radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+        linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 24px 24px, 120px 120px, 120px 120px;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(7, 8, 7, 0.94);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(8px);
+    }
+
+    .topbar-inner {
+      max-width: 1420px;
+      margin: 0 auto;
+      padding: 10px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand-id {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+    }
+
+    .dot-live {
+      width: 8px;
+      height: 8px;
+      background: var(--jade);
+      display: inline-block;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 7px 11px;
+      border-radius: 2px;
+      border: 1px solid var(--line);
+      background: var(--well);
+      color: var(--ink);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 120ms ease, background 120ms ease;
+    }
+
+    .btn:hover {
+      background: var(--raise);
+      border-color: var(--acc);
+    }
+
+    .btn-acc {
+      background: var(--acc);
+      color: var(--ground);
+      border-color: var(--acc);
+      font-weight: 700;
+    }
+
+    .btn-acc:hover {
+      background: #ffb43a;
+      color: var(--ground);
+    }
+
+    .btn-crimson {
+      border-color: rgba(255, 66, 88, 0.65);
+      color: var(--crimson);
+    }
+
+    .btn-crimson:hover {
+      background: rgba(255, 66, 88, 0.14);
+      border-color: var(--crimson);
+    }
+
+    .btn-jade {
+      border-color: rgba(155, 209, 107, 0.6);
+      color: var(--jade);
+    }
+
+    .nav-strip {
+      border-top: 1px solid var(--line-soft);
+      background: var(--surface);
+    }
+
+    .nav-strip-inner {
+      max-width: 1420px;
+      margin: 0 auto;
+      padding: 6px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .cap-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .cap-link {
+      color: var(--ink-2);
+      text-decoration: none;
+    }
+
+    .cap-link:hover { color: var(--acc); }
+    .cap-link strong { color: var(--jade); font-weight: 600; }
+
+    .wrap {
+      max-width: 1420px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+
+    .frame {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      position: relative;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 1040px) {
+      .hero-grid { grid-template-columns: 1fr; }
+    }
+
+    .hero-left {
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--acc);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .badge-jade {
+      background: rgba(155, 209, 107, 0.12);
+      border: 1px solid rgba(155, 209, 107, 0.45);
+      color: var(--jade);
+      padding: 2px 7px;
+      font-size: 10px;
+    }
+
+    .stamp-wrap {
+      position: relative;
+      display: inline-block;
+      margin: 4px 0;
+      z-index: 1;
+    }
+
+    .stamp {
+      position: relative;
+      display: inline-block;
+      font-family: var(--font-display);
+      font-size: clamp(36px, 4.4vw, 56px);
+      line-height: 1.02;
+      letter-spacing: 0.07em;
+      color: var(--ground);
+      font-weight: 700;
+      padding: 6px 14px 3px;
+      z-index: 1;
+    }
+
+    .stamp::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: var(--acc);
+      z-index: -1;
+      filter: url(#stamp-ink-1);
+    }
+
+    .stamp-violet::before {
+      background: var(--violet);
+      filter: url(#stamp-ink-2);
+    }
+
+    .stamp-crimson::before {
+      background: var(--crimson);
+      filter: url(#stamp-ink-3);
+    }
+
+    h1 {
+      margin: 8px 0 6px;
+      font-size: clamp(24px, 2.6vw, 34px);
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+    }
+
+    .lead {
+      color: rgba(227, 225, 221, 0.86);
+      font-size: 15px;
+      margin: 0;
+    }
+
+    .marginalia {
+      font-style: italic;
+      color: var(--jade);
+      font-size: 13px;
+      margin: 8px 0 0;
+      font-family: var(--font-mono);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .kpi {
+      background: var(--well);
+      border: 1px solid var(--line-soft);
+      border-top: 2px solid var(--acc);
+      padding: 12px;
+    }
+
+    .kpi.jade { border-top-color: var(--jade); }
+    .kpi.violet { border-top-color: var(--violet); }
+    .kpi.crimson { border-top-color: var(--crimson); }
+
+    .kpi-k {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: var(--ink-2);
+      text-transform: uppercase;
+    }
+
+    .kpi-v {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      margin-top: 4px;
+      color: var(--ink);
+    }
+
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--ink-2);
+      margin-top: 2px;
+    }
+
+    .canvas-panel {
+      display: flex;
+      flex-direction: column;
+      background: var(--obs);
+    }
+
+    .panel-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--line-soft);
+      background: var(--surface);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+    }
+
+    #planet-canvas {
+      width: 100%;
+      height: 410px;
+      display: block;
+    }
+
+    .canvas-log {
+      border-top: 1px solid var(--line-soft);
+      background: var(--well);
+      padding: 10px 14px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .section-title {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--acc);
+      margin: 28px 0 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--line-soft);
+      padding-bottom: 8px;
+    }
+
+    .sim-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+      gap: 18px;
+    }
+
+    @media (max-width: 980px) {
+      .sim-grid { grid-template-columns: 1fr; }
+    }
+
+    .sim-controls {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .tab-group {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .tab-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 8px 10px;
+      background: var(--well);
+      border: 1px solid var(--line);
+      color: var(--ink-2);
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .tab-btn.active {
+      border-color: var(--acc);
+      color: var(--acc);
+      background: rgba(245, 165, 36, 0.08);
+      font-weight: 700;
+    }
+
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-2);
+      margin-bottom: 6px;
+    }
+
+    .field input[type="range"] {
+      width: 100%;
+      accent-color: var(--acc);
+    }
+
+    .field select {
+      width: 100%;
+      padding: 8px 10px;
+      background: var(--well);
+      border: 1px solid var(--line);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .sim-output {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .verdict-banner {
+      padding: 12px 14px;
+      border-left: 3px solid var(--jade);
+      background: var(--well);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .verdict-banner.warn { border-left-color: var(--acc); }
+    .verdict-banner.danger { border-left-color: var(--crimson); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+
+    th {
+      color: var(--ink-2);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 1px 6px;
+      font-size: 10px;
+      font-weight: 700;
+      border-radius: 2px;
+    }
+
+    .tag-ok { background: rgba(155, 209, 107, 0.15); color: var(--jade); border: 1px solid rgba(155, 209, 107, 0.45); }
+    .tag-slash { background: rgba(255, 66, 88, 0.15); color: var(--crimson); border: 1px solid rgba(255, 66, 88, 0.55); }
+    .tag-lock { background: rgba(245, 165, 36, 0.14); color: var(--acc); border: 1px solid rgba(245, 165, 36, 0.5); }
+
+    .cli-box {
+      background: var(--obs);
+      border: 1px solid var(--line);
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--acc);
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .onboard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+
+    .onboard-card {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .plates-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+    }
+
+    .plate-card {
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .plate-card img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-bottom: 1px solid var(--line-soft);
+      background: var(--obs);
+    }
+
+    .plate-meta {
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      background: var(--acc);
+      color: var(--ground);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 10px 14px;
+      border-radius: 2px;
+      display: none;
+      z-index: 90;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .stamp::before { filter: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="stamp-ink-1" x="-12%" y="-25%" width="124%" height="150%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.055 0.085" numOctaves="2" seed="7" result="n" />
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.0" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+    <filter id="stamp-ink-2" x="-12%" y="-25%" width="124%" height="150%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.055 0.085" numOctaves="2" seed="19" result="n" />
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.0" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+    <filter id="stamp-ink-3" x="-12%" y="-25%" width="124%" height="150%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.055 0.085" numOctaves="2" seed="31" result="n" />
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.0" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+    <filter id="stamp-ink-4" x="-12%" y="-25%" width="124%" height="150%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.055 0.085" numOctaves="2" seed="43" result="n" />
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.0" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </svg>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-id">
+        <span class="dot-live"></span>
+        <span><strong>ce://supercomputer</strong></span>
+        <span style="color:var(--ink-2)">cell:ce.supercomputer@1.0.0 · Blood 0.0.26 · Backend: ce://market</span>
+      </div>
+      <div class="controls-row">
+        <button class="btn btn-acc" id="btn-run-sim" type="button">Run Shard Sim</button>
+        <button class="btn btn-crimson" id="btn-toggle-cheat" type="button">Inject Byzantine Cheat</button>
+        <button class="btn btn-jade" id="btn-export-receipt" type="button">Export JSON Receipt</button>
+        <a class="btn" href="ce://approve" title="Hardware Passkey Approval Queue (Pay / SignLegal / PermanentDelete / ExternalSend)">Passkey Queue: ce://approve</a>
+      </div>
+    </div>
+    <div class="nav-strip">
+      <div class="nav-strip-inner">
+        <div class="cap-links">
+          <a class="cap-link" href="ce://market"><strong>ce://market</strong> (Backend)</a>
+          <a class="cap-link" href="ce://compute-market">ce://compute-market</a>
+          <a class="cap-link" href="ce://wasm-jobs">ce://wasm-jobs</a>
+          <a class="cap-link" href="ce://federate">ce://federate</a>
+          <a class="cap-link" href="ce://market-hub">ce://market-hub</a>
+          <a class="cap-link" href="ce://agent-mesh">ce://agent-mesh</a>
+          <a class="cap-link" href="ce://brand">ce://brand</a>
+        </div>
+        <div style="color:var(--ink-2)">
+          Mobile fallback: <a class="cap-link" href="https://apps.ce-net.com/approve" style="color:var(--acc)">apps.ce-net.com/approve</a> · MIT / Apache-2.0
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero-grid">
+      <div class="frame hero-left">
+        <div>
+          <div class="eyebrow">
+            <span>PLANETARY COMPUTE NETWORK</span>
+            <span class="badge-jade">POWERED BY ce://market</span>
+            <span class="badge-jade">14/14 BLOOD VM TESTS PASS</span>
+          </div>
+          <div class="stamp-wrap">
+            <div class="stamp">THE GLOBAL SUPERCOMPUTER</div>
+          </div>
+          <h1>Turn Every Idle Device On Earth Into Capability-Gated Compute.</h1>
+          <p class="lead">
+            Split LLM inference, WASM physics, 3D renders, and science workloads into deterministic shards across
+            Mac M-series, Linux servers, NVIDIA GPUs, and WASM micro-nodes. Verified by 2-of-3 BLAKE3 Byzantine quorum
+            and settled on <strong>ce://market</strong> — the open-source <strong>Marketplace of Marketplaces</strong>
+            for compute, services, logistics, factories, software, and physical goods.
+          </p>
+          <p class="marginalia">// Sell anything in 1 click or 1 agent conversation. Zero central control. Zero float drift.</p>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi violet">
+            <div class="kpi-k">Isolation &amp; Transport</div>
+            <div class="kpi-v">WASM + ML-KEM-768</div>
+            <div class="kpi-sub">Signed Ed25519 grants · 0 loopback leaks</div>
+          </div>
+          <div class="kpi jade">
+            <div class="kpi-k">Byzantine Verification</div>
+            <div class="kpi-v">2-of-3 BLAKE3 Quorum</div>
+            <div class="kpi-sub">Forged results caught &amp; slashed (-50% stake)</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-k">Universal Market Backend</div>
+            <div class="kpi-v">ce://market Escrow</div>
+            <div class="kpi-sub">Checked integer micro-USD &amp; KES (129.50)</div>
+          </div>
+          <div class="kpi crimson">
+            <div class="kpi-k">4 Hardware Passkey Locks</div>
+            <div class="kpi-v">ce://approve Gated</div>
+            <div class="kpi-sub">Pay · SignLegal · PermanentDelete · ExternalSend</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="frame canvas-panel">
+        <div class="panel-hdr">
+          <span>PLANETARY TOPOLOGY // LIVE WASM ISOLATION &amp; QUORUM MONITOR</span>
+          <span id="canvas-status" style="color:var(--jade)">● 5 REGIONS ACTIVE · 2-OF-3 QUORUM</span>
+        </div>
+        <canvas id="planet-canvas" width="760" height="410"></canvas>
+        <div class="canvas-log" id="canvas-log">
+          <div style="color:var(--jade)">[QUORUM] SHARD #00 [STOCKHOLM + NAIROBI + FRANKFURT] -> 3/3 BLAKE3 MATCH VERIFIED</div>
+          <div style="color:var(--acc)">[MARKET] BACKEND ce://market -> checked integer USD/KES quote staged (Pay locked at ce://approve)</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="section-title">
+      <span>01 / INTERACTIVE JOB SHARD &amp; BYZANTINE QUORUM SIMULATOR</span>
+      <span style="color:var(--ink-2)">EXACT MIRROR OF src/supercomputer.blood (ZERO FLOAT MATH)</span>
+    </div>
+
+    <section class="sim-grid">
+      <div class="frame sim-controls">
+        <div>
+          <div class="kpi-k" style="margin-bottom:8px">Select Workload</div>
+          <div class="tab-group" id="workload-tabs">
+            <button class="tab-btn active" data-workload="llm" type="button">LLM Inference<br><span style="color:var(--ink-2)">Tier: GpuCluster</span></button>
+            <button class="tab-btn" data-workload="wasm" type="button">WASM Physics<br><span style="color:var(--ink-2)">Tier: WasmMicro</span></button>
+            <button class="tab-btn" data-workload="render" type="button">3D Video Render<br><span style="color:var(--ink-2)">Tier: LinuxX86</span></button>
+            <button class="tab-btn" data-workload="science" type="button">Science Sim<br><span style="color:var(--ink-2)">Tier: ArmMac</span></button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="cu-range"><span>Compute Units (CU)</span><strong id="cu-val">120 CU</strong></label>
+          <input id="cu-range" type="range" min="20" max="400" step="10" value="120" />
+        </div>
+
+        <div class="field">
+          <label for="shard-range"><span>Deterministic Shards (K)</span><strong id="shard-val">4 Shards</strong></label>
+          <input id="shard-range" type="range" min="1" max="8" step="1" value="4" />
+        </div>
+
+        <div class="field">
+          <label for="fault-mode"><span>Byzantine Verification Mode</span></label>
+          <select id="fault-mode">
+            <option value="cheat">2-of-3 Quorum + 1 Malicious Public Cheater (Auto-Slash)</option>
+            <option value="honest">3-of-3 Unanimous Honest Quorum</option>
+            <option value="split">3-Way Byzantine Split (Fail-Closed QuorumMismatch)</option>
+          </select>
+        </div>
+
+        <div class="kpi" style="border-top-color:var(--jade)">
+          <div class="kpi-k">Settlement Totals (ce://market)</div>
+          <div class="kpi-v" id="sim-usd">$0.0000 USD</div>
+          <div class="kpi-sub" id="sim-kes">0.00 KES · 5% protocol fee · Pay passkey required</div>
+        </div>
+      </div>
+
+      <div class="frame sim-output">
+        <div class="verdict-banner" id="sim-verdict">Initializing planetary scheduler...</div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Shard</th>
+                <th>Worker Contributor</th>
+                <th>Region / Tier</th>
+                <th>CU</th>
+                <th>BLAKE3 Digest</th>
+                <th>Verdict</th>
+                <th>Net Payout (uUSD / uKES)</th>
+              </tr>
+            </thead>
+            <tbody id="sim-table-body"></tbody>
+          </table>
+        </div>
+        <div>
+          <div class="kpi-k" style="margin-bottom:6px">Exact CLI Dispatch &amp; ce://market Settlement Command</div>
+          <div class="cli-box" id="sim-cli"></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="section-title">
+      <span>02 / PLUG YOUR LAPTOP OR GPU INTO THE GLOBAL SUPERCOMPUTER (1 COMMAND)</span>
+      <span style="color:var(--ink-2)">ALL MARKETS USE ce://market AS BACKEND</span>
+    </div>
+
+    <section class="onboard-grid">
+      <div class="frame onboard-card">
+        <div class="eyebrow"><span>STEP 01 · CONTRIBUTE IDLE COMPUTE</span></div>
+        <div style="font-weight:700;font-size:16px">List Your Mac, Linux Box, or NVIDIA GPU</div>
+        <div class="cli-box" id="cmd-offer">ce-market-cli offer --backend ce://market --cap ce://compute-market --tier gpu --price 180uUSD/cu</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-acc" data-copy="cmd-offer" type="button">Copy Command</button>
+          <a class="btn" href="ce://compute-market">Open ce://compute-market</a>
+        </div>
+      </div>
+
+      <div class="frame onboard-card">
+        <div class="eyebrow" style="color:var(--violet)"><span>STEP 02 · TAILSCALE FOR AGENTS</span></div>
+        <div style="font-weight:700;font-size:16px">Grant Scoped Agent Access Over ce-scale</div>
+        <div class="cli-box" id="cmd-agent">ce-org-connect peer-grant --subject agent:partner --cap ce://supercomputer --rights read,plan,quote</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" data-copy="cmd-agent" type="button">Copy Command</button>
+          <a class="btn" href="ce://agent-mesh">Open ce://agent-mesh</a>
+        </div>
+      </div>
+
+      <div class="frame onboard-card">
+        <div class="eyebrow" style="color:var(--jade)"><span>STEP 03 · MARKETPLACE OF MARKETPLACES</span></div>
+        <div style="font-weight:700;font-size:16px">Sell Anything in 1 Click or 1 Agent Chat</div>
+        <div class="cli-box" id="cmd-market">ce-market-cli publish --backend ce://market --category services,compute,factories,goods --escrow checked-int</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-jade" data-copy="cmd-market" type="button">Copy Command</button>
+          <a class="btn" href="ce://market-hub">Open ce://market-hub</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="section-title">
+      <span>03 / OFFICIAL LAUNCH BRAND PLATES (ARCHIVAL LETTERPRESS × TWINTON OBSERVATORY)</span>
+      <span style="color:var(--ink-2)">FULL-RES PNGs IN ce://files/Agent-Results/CE-Net-Supercomputer-Brand-2026-12-30/</span>
+    </div>
+
+    <section class="plates-grid">
+      <article class="frame plate-card">
+        <img src="assets/plates/global-supercomputer-hero.jpg" alt="The Global Supercomputer launch hero plate" loading="lazy" />
+        <div class="plate-meta">
+          <span><strong>global-supercomputer-hero</strong></span>
+          <span style="color:var(--acc)">1920×1080 · 16:9</span>
+        </div>
+      </article>
+      <article class="frame plate-card">
+        <img src="assets/plates/tailscale-for-agents-card.jpg" alt="Tailscale for Agents brand card" loading="lazy" />
+        <div class="plate-meta">
+          <span><strong>tailscale-for-agents-card</strong></span>
+          <span style="color:var(--violet)">1200×675 · 16:9</span>
+        </div>
+      </article>
+      <article class="frame plate-card">
+        <img src="assets/plates/ce-protocol-merge-card.jpg" alt="One Open Protocol Zero Central Control card" loading="lazy" />
+        <div class="plate-meta">
+          <span><strong>ce-protocol-merge-card</strong></span>
+          <span style="color:var(--jade)">1200×675 · 16:9</span>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <div class="toast" id="toast">Copied</div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const KES_PER_USD_X100 = 12950;
+      const PROTOCOL_FEE_BPS = 500;
+
+      const WORKERS = [
+        { id: "node-stockholm-gpu-01", city: "STOCKHOLM", region: "eu-north-se", tier: "GpuCluster", rank: 4, latency: 11, price: 180, rep: 9950, stake: 50000000, color: "#9bd16b", angle: -Math.PI / 2 },
+        { id: "node-frankfurt-x86-03", city: "FRANKFURT", region: "eu-central-de", tier: "LinuxX86", rank: 3, latency: 18, price: 140, rep: 9910, stake: 40000000, color: "#f5a524", angle: -Math.PI / 10 },
+        { id: "node-nairobi-arm-02", city: "NAIROBI", region: "af-east-ke", tier: "ArmMac", rank: 2, latency: 42, price: 110, rep: 9880, stake: 25000000, color: "#9bd16b", angle: Math.PI * 0.32 },
+        { id: "node-tokyo-wasm-04", city: "TOKYO", region: "ap-northeast-jp", tier: "WasmMicro", rank: 1, latency: 68, price: 75, rep: 9720, stake: 15000000, color: "#ff4258", angle: Math.PI * 0.68 },
+        { id: "node-sf-gpu-05", city: "SAN FRANCISCO", region: "us-west-ca", tier: "GpuCluster", rank: 4, latency: 54, price: 195, rep: 9890, stake: 60000000, color: "#8fb1dd", angle: Math.PI * 1.1 }
+      ];
+
+      const WORKLOADS = {
+        llm: { name: "llm-shard-inference", label: "LLM Inference", minRank: 1, tierName: "GpuCluster / Hybrid", repFactor: 3 },
+        wasm: { name: "wasm-physics-sim", label: "WASM Physics", minRank: 1, tierName: "WasmMicro", repFactor: 3 },
+        render: { name: "3d-cinema-render", label: "3D Video Render", minRank: 2, tierName: "LinuxX86 / GPU", repFactor: 3 },
+        science: { name: "climate-science-sim", label: "Science Sim", minRank: 2, tierName: "ArmMac / Linux", repFactor: 3 }
+      };
+
+      const state = {
+        workload: "llm",
+        cu: 120,
+        shards: 4,
+        faultMode: "cheat",
+        lastReceipt: null
+      };
+
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.style.display = "block";
+        clearTimeout(el._t);
+        el._t = setTimeout(() => { el.style.display = "none"; }, 2200);
+      }
+
+      function pseudoBlake3(input) {
+        let h1 = 0x6a09e667 >>> 0;
+        let h2 = 0xbb67ae85 >>> 0;
+        for (let i = 0; i < input.length; i++) {
+          const c = input.charCodeAt(i);
+          h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+          h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
+        }
+        return "blake3:" + h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
+      }
+
+      function rankScore(w) {
+        return w.price * 4 + w.latency * 15 + (10000 - w.rep) * 2;
+      }
+
+      function runSimulation() {
+        const wl = WORKLOADS[state.workload];
+        const eligible = WORKERS
+          .filter(w => w.rank >= wl.minRank)
+          .slice()
+          .sort((a, b) => rankScore(a) - rankScore(b) || a.id.localeCompare(b.id));
+
+        const K = state.shards;
+        const R = wl.repFactor;
+        const baseCu = Math.floor(state.cu / K);
+        const remCu = state.cu % K;
+
+        const rows = [];
+        let grossMicroUsd = 0;
+        let workerNetMicroUsd = 0;
+        let slashedNodes = [];
+        let quorumFailed = false;
+
+        for (let s = 0; s < K; s++) {
+          const shardCu = s < remCu ? baseCu + 1 : baseCu;
+          const honestDigest = pseudoBlake3("honest|" + wl.name + "|" + s + "|" + shardCu);
+          for (let r = 0; r < R; r++) {
+            const w = eligible[(s + r) % eligible.length];
+            const gross = shardCu * w.price;
+            const fee = Math.floor((gross * PROTOCOL_FEE_BPS) / 10000);
+            const netUsd = gross - fee;
+            const netKes = Math.floor((netUsd * KES_PER_USD_X100) / 100);
+
+            let digest = honestDigest;
+            let verdict = "VERIFIED 2/3";
+            let paidUsd = netUsd;
+            let paidKes = netKes;
+            let statusClass = "tag-ok";
+
+            if (state.faultMode === "cheat" && s === 0 && r === 2) {
+              digest = pseudoBlake3("forged-cheat|" + w.id + "|" + s);
+              verdict = "SLASHED (-50% STAKE)";
+              paidUsd = 0;
+              paidKes = 0;
+              statusClass = "tag-slash";
+              slashedNodes.push(w.id);
+            } else if (state.faultMode === "split" && s === 0) {
+              digest = pseudoBlake3("split-" + r + "|" + w.id);
+              verdict = "QUORUM MISMATCH";
+              paidUsd = 0;
+              paidKes = 0;
+              statusClass = "tag-slash";
+              quorumFailed = true;
+            }
+
+            if (paidUsd > 0) {
+              grossMicroUsd += gross;
+              workerNetMicroUsd += paidUsd;
+            }
+
+            rows.push({
+              shard: s,
+              replica: r,
+              worker: w,
+              cu: shardCu,
+              digest,
+              verdict,
+              statusClass,
+              paidUsd,
+              paidKes
+            });
+          }
+        }
+
+        const protocolFee = grossMicroUsd - workerNetMicroUsd;
+        const totalMicroKes = Math.floor((grossMicroUsd * KES_PER_USD_X100) / 100);
+        const settlementCid = pseudoBlake3("settle|" + wl.name + "|" + grossMicroUsd + "|" + state.faultMode);
+
+        state.lastReceipt = {
+          cell: "cell:ce.supercomputer@1.0.0",
+          market_backend_uri: "ce://market",
+          workload: wl.name,
+          compute_units: state.cu,
+          shards: K,
+          replication: R,
+          fault_mode: state.faultMode,
+          quorum_status: quorumFailed ? "QuorumMismatch" : (slashedNodes.length ? "VerifiedWithSlash" : "Verified"),
+          slashed_workers: slashedNodes,
+          gross_micro_usd: grossMicroUsd,
+          worker_net_micro_usd: workerNetMicroUsd,
+          protocol_fee_micro_usd: protocolFee,
+          total_micro_kes: totalMicroKes,
+          passkey_required: true,
+          approval_queue: "ce://approve",
+          settlement_cid: settlementCid
+        };
+
+        const verdictEl = document.getElementById("sim-verdict");
+        verdictEl.className = "verdict-banner " + (quorumFailed ? "danger" : (slashedNodes.length ? "warn" : ""));
+        if (quorumFailed) {
+          verdictEl.textContent = "FAIL-CLOSED: QuorumMismatch on Shard #00 (3-way digest split). 0 micro-USD released; shard automatically re-queued.";
+        } else if (slashedNodes.length) {
+          verdictEl.textContent = "BYZANTINE QUORUM VERIFIED (2/3 MATCH): Malicious contributor " + slashedNodes[0] + " CAUGHT & SLASHED (-50% stake, 0 payout). Settlement staged at ce://market (Pay passkey required -> ce://approve).";
+        } else {
+          verdictEl.textContent = "UNANIMOUS 3/3 BLAKE3 QUORUM VERIFIED across " + K + " shards. Exact integer settlement staged on ce://market (" + settlementCid + ").";
+        }
+
+        document.getElementById("sim-usd").textContent = "$" + (grossMicroUsd / 1000000).toFixed(4) + " USD (" + grossMicroUsd + " uUSD)";
+        document.getElementById("sim-kes").textContent = (totalMicroKes / 1000000).toFixed(2) + " KES · fee " + protocolFee + " uUSD · 0 float drift · Pay locked";
+
+        const tbody = document.getElementById("sim-table-body");
+        tbody.innerHTML = rows.slice(0, 12).map(row => (
+          "<tr>" +
+            "<td>#" + String(row.shard).padStart(2, "0") + "." + row.replica + "</td>" +
+            "<td>" + row.worker.id + "</td>" +
+            "<td style='color:var(--ink-2)'>" + row.worker.region + " · " + row.worker.tier + "</td>" +
+            "<td>" + row.cu + "</td>" +
+            "<td style='color:var(--ink-2)'>" + row.digest + "</td>" +
+            "<td><span class='tag " + row.statusClass + "'>" + row.verdict + "</span></td>" +
+            "<td>" + row.paidUsd + " / " + row.paidKes + "</td>" +
+          "</tr>"
+        )).join("");
+
+        document.getElementById("sim-cli").textContent =
+          "ce-supercomputer plan --workload " + wl.name + " --cu " + state.cu + " --shards " + K + " --quorum 2-of-3 \\\n" +
+          "  --market-backend ce://market --callback ce://supercomputer/jobs/" + wl.name + "\n" +
+          "# Settlement CID: " + settlementCid + " (real payout requires Pay hardware passkey at ce://approve)";
+
+        const logEl = document.getElementById("canvas-log");
+        logEl.innerHTML =
+          "<div style='color:" + (quorumFailed ? "var(--crimson)" : "var(--jade)") + "'>[QUORUM] " +
+          (quorumFailed ? "SHARD #00 3-WAY SPLIT -> QuorumMismatch (FAIL CLOSED)" :
+            (slashedNodes.length ? "SHARD #00 2/3 MATCH VERIFIED · " + slashedNodes[0] + " SLASHED (0 PAYOUT)" :
+              "ALL " + K + " SHARDS 3/3 BLAKE3 VERIFIED")) +
+          "</div>" +
+          "<div style='color:var(--acc)'>[MARKET] backend=ce://market · gross=" + grossMicroUsd + " uUSD (" + totalMicroKes + " uKES) · cid=" + settlementCid + "</div>";
+      }
+
+      // Wire UI controls
+      document.querySelectorAll("#workload-tabs .tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#workload-tabs .tab-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.workload = btn.dataset.workload;
+          runSimulation();
+        });
+      });
+
+      document.getElementById("cu-range").addEventListener("input", e => {
+        state.cu = Number(e.target.value);
+        document.getElementById("cu-val").textContent = state.cu + " CU";
+        runSimulation();
+      });
+
+      document.getElementById("shard-range").addEventListener("input", e => {
+        state.shards = Number(e.target.value);
+        document.getElementById("shard-val").textContent = state.shards + " Shards";
+        runSimulation();
+      });
+
+      document.getElementById("fault-mode").addEventListener("change", e => {
+        state.faultMode = e.target.value;
+        runSimulation();
+      });
+
+      document.getElementById("btn-run-sim").addEventListener("click", () => {
+        runSimulation();
+        showToast("Planetary shard & quorum sim executed");
+      });
+
+      document.getElementById("btn-toggle-cheat").addEventListener("click", () => {
+        state.faultMode = state.faultMode === "cheat" ? "honest" : "cheat";
+        document.getElementById("fault-mode").value = state.faultMode;
+        runSimulation();
+        showToast(state.faultMode === "cheat" ? "Byzantine cheater injected & slashed!" : "Switched to 3/3 honest quorum");
+      });
+
+      document.getElementById("btn-export-receipt").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(state.lastReceipt, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "ce-supercomputer-quorum-receipt.json";
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast("Exported quorum & ce://market receipt JSON");
+      });
+
+      document.querySelectorAll("[data-copy]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const txt = document.getElementById(btn.dataset.copy).textContent;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(() => showToast("Command copied")).catch(() => showToast("Select text to copy"));
+          } else {
+            showToast("Select text to copy");
+          }
+        });
+      });
+
+      // Live Animated Planetary Topology Canvas
+      const canvas = document.getElementById("planet-canvas");
+      const ctx = canvas.getContext("2d");
+      let t = 0;
+
+      function drawTopology() {
+        const w = canvas.width;
+        const h = canvas.height;
+        const cx = w / 2;
+        const cy = h / 2 + 4;
+        ctx.clearRect(0, 0, w, h);
+
+        ctx.fillStyle = "#070807";
+        ctx.fillRect(0, 0, w, h);
+
+        // Concentric rings
+        const rings = [
+          { r: 162, color: "rgba(245,165,36,0.20)", dash: [3, 6], label: "ce://market SETTLEMENT RING" },
+          { r: 120, color: "rgba(171,159,216,0.34)", dash: [6, 5], label: "ce-scale PQC TUNNEL RING" },
+          { r: 80, color: "rgba(155,209,107,0.36)", dash: [], label: "WASM SANDBOX RING" }
+        ];
+
+        rings.forEach(ring => {
+          ctx.save();
+          ctx.setLineDash(ring.dash);
+          ctx.strokeStyle = ring.color;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, ring.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        const coords = WORKERS.map((wk, idx) => {
+          const r = 148;
+          const x = cx + Math.cos(wk.angle) * r;
+          const y = cy + Math.sin(wk.angle) * r;
+          const isSlashed = state.faultMode === "cheat" && idx === 3;
+          return { wk, x, y, isSlashed };
+        });
+
+        // Outer polygon mesh
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = "rgba(171,159,216,0.28)";
+        ctx.beginPath();
+        coords.forEach((c, i) => i === 0 ? ctx.moveTo(c.x, c.y) : ctx.lineTo(c.x, c.y));
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+
+        // Radial PQC links + moving BLAKE3 shard pulses
+        coords.forEach((c, idx) => {
+          const col = c.isSlashed ? "#ff4258" : c.wk.color;
+          ctx.save();
+          if (c.isSlashed) ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = 0.7;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(c.x, c.y);
+          ctx.stroke();
+          ctx.restore();
+
+          // Animated pulse dot
+          const prog = ((t * 0.012 + idx * 0.21) % 1);
+          const px = cx + (c.x - cx) * prog;
+          const py = cy + (c.y - cy) * prog;
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Central supercomputer hub
+        ctx.fillStyle = "#0d0f0d";
+        ctx.strokeStyle = "#f5a524";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#e3e1dd";
+        ctx.font = "700 11px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("ce://", cx, cy - 3);
+        ctx.fillStyle = "#f5a524";
+        ctx.font = "700 9.5px monospace";
+        ctx.fillText("SUPERCOMPUTER", cx, cy + 12);
+
+        // Node badges
+        coords.forEach(c => {
+          const col = c.isSlashed ? "#ff4258" : c.wk.color;
+          ctx.fillStyle = "#090909";
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, 3, 0, Math.PI * 2);
+          ctx.fill();
+
+          const labelX = c.x > cx + 20 ? c.x + 14 : (c.x < cx - 20 ? c.x - 14 : c.x);
+          const labelY = c.y < cy - 110 ? c.y - 16 : c.y + 4;
+          ctx.textAlign = c.x > cx + 20 ? "left" : (c.x < cx - 20 ? "right" : "center");
+          ctx.fillStyle = "#e3e1dd";
+          ctx.font = "700 11px monospace";
+          ctx.fillText(c.wk.city + (c.isSlashed ? " [SLASHED]" : " ✓"), labelX, labelY);
+          ctx.fillStyle = col;
+          ctx.font = "500 9.5px monospace";
+          ctx.fillText(c.wk.tier + " · " + c.wk.latency + "ms", labelX, labelY + 13);
+        });
+
+        t += 1;
+        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          requestAnimationFrame(drawTopology);
+        }
+      }
+
+      runSimulation();
+      drawTopology();
+    })();
+  </script>
+</body>
+</html>

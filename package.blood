@@ -1,0 +1,6 @@
+Package {
+    name: "ce_supercomputer"
+    version: "1.0.0"
+    entry: "ce_supercomputer.main"
+    caps: [.Fs, .Env, .Stdio, .Clock]
+}

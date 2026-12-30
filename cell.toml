@@ -1,0 +1,21 @@
+name = "ce.supercomputer"
+version = "1.0.0"
+ce_uri = "ce://supercomputer"
+runtime = "blood"
+engine = "pure-blood-0.0.26"
+license = "MIT OR Apache-2.0"
+protocol = "TRANA-CAP-CONTENT-1.0"
+
+[limits]
+max_shards = 128
+max_replication = 5
+max_budget_micro_usd = 1000000000
+max_body_bytes = 131072
+
+[budget]
+float_arithmetic = "forbidden"
+monetary_unit = "checked_u64_micro_usd_and_micro_kes"
+passkey_locks = ["Pay", "SignLegal", "PermanentDelete", "ExternalSend"]
+
+[api]
+cli_commands = ["help", "version", "self-check", "plan", "verify-quorum", "settle"]

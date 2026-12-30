@@ -1,0 +1,22 @@
+{
+  "schema": "ce.capability.manifest@1",
+  "protocol": "TRANA-CAP-CONTENT-1.0",
+  "cell": "cell:ce.supercomputer@1.0.0",
+  "kind": "trana.content.provider@1",
+  "provider_id": "cap:supercomputer",
+  "ce_uri": "ce://supercomputer",
+  "market_backend_uri": "ce://market",
+  "title": "CE-Net Global Supercomputer — Planetary Compute Network & Byzantine Quorum Observatory",
+  "description": "Capability-gated planetary compute scheduler and Byzantine 2-of-3 BLAKE3 quorum verifier backed by ce://market, the open-source Marketplace of Marketplaces.",
+  "owner": "org:ce-net",
+  "status": "live",
+  "version": "1.0.0",
+  "engine": "pure-blood-0.0.26",
+  "license": "MIT OR Apache-2.0",
+  "catalog_path": "/api/trana/catalog",
+  "embed_supported": true,
+  "languages": ["en"],
+  "required_cap": "net.scale:app:supercomputer",
+  "passkey_locks": ["Pay", "SignLegal", "PermanentDelete", "ExternalSend"],
+  "vault": "ce://approve"
+}

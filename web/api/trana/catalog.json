@@ -1,0 +1,42 @@
+{
+  "schema": "trana.content.catalog@1",
+  "protocol": "TRANA-CAP-CONTENT-1.0",
+  "provider_id": "cap:supercomputer",
+  "ce_uri": "ce://supercomputer",
+  "market_backend_uri": "ce://market",
+  "version": "1.0.0",
+  "status": "live",
+  "items": [
+    {
+      "id": "supercomputer-observatory",
+      "kind": "app",
+      "title": "Planetary Supercomputer Topology & Byzantine Quorum Simulator",
+      "path": "/index.html",
+      "tags": ["supercomputer", "compute", "quorum", "blake3", "wasm", "ce-market"]
+    },
+    {
+      "id": "plate-global-supercomputer-hero",
+      "kind": "image",
+      "title": "The Global Supercomputer Hero Launch Plate (1920x1080)",
+      "path": "/assets/plates/global-supercomputer-hero.jpg",
+      "aspect": "16:9",
+      "tags": ["brand", "hero", "supercomputer", "ce-market"]
+    },
+    {
+      "id": "plate-tailscale-for-agents",
+      "kind": "image",
+      "title": "Tailscale for Agents Brand Card (1200x675)",
+      "path": "/assets/plates/tailscale-for-agents-card.jpg",
+      "aspect": "16:9",
+      "tags": ["brand", "agent-mesh", "ce-scale", "ce-market"]
+    },
+    {
+      "id": "plate-ce-protocol-merge",
+      "kind": "image",
+      "title": "One Open Protocol — Zero Central Control Merge Card (1200x675)",
+      "path": "/assets/plates/ce-protocol-merge-card.jpg",
+      "aspect": "16:9",
+      "tags": ["brand", "federation", "open-source", "ce-market"]
+    }
+  ]
+}

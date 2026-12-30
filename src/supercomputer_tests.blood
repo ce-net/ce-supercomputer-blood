@@ -1,0 +1,299 @@
+namespace ce_supercomputer
+
+priv fn make_spec(
+    grant: str,
+    cb: str,
+    tier: WorkerTier,
+    cu: u64,
+    shards: u64,
+    rep: u64,
+    budget: u64,
+) -> JobSpec {
+    JobSpec {
+        job_id: "job-planet-001",
+        caller_grant: grant.clone(),
+        callback_uri: cb.clone(),
+        workload_kind: "llm-shard-inference",
+        required_tier: tier,
+        compute_units: cu,
+        shard_count: shards,
+        replication_factor: rep,
+        max_budget_micro_usd: budget,
+    }
+}
+
+test "pure ce:// URI and loopback leak rejection fail closed" {
+    assert is_valid_ce_uri("ce://supercomputer")
+    assert is_valid_ce_uri("ce://compute-market/nodes/stockholm-gpu-01")
+    assert !is_valid_ce_uri("")
+    assert !is_valid_ce_uri("http://127.0.0.1:7780/ce/supercomputer")
+    assert !is_valid_ce_uri("https://ce-net.com/supercomputer")
+    assert !is_valid_ce_uri("ce://127.0.0.1:7780/ce/supercomputer")
+    assert !is_valid_ce_uri("ce://localhost/jobs")
+    assert !is_valid_ce_uri("ce://supercomputer/../secret")
+    assert !is_valid_ce_uri("ce://supercomputer/%2e%2e/x")
+    assert !is_valid_ce_uri("ce://supercomputer bad")
+    assert is_loopback_leak("http://127.0.0.1:7780/ce/supercomputer")
+    assert is_loopback_leak("ws://localhost:8080")
+    assert !is_loopback_leak("ce://supercomputer")
+}
+
+test "10-family secret scrubber and 4 passkey-locked actions enforced" {
+    assert contains_secret_family("sk-proj-abc123456789")
+    assert contains_secret_family("ghp_1234567890abcdef")
+    assert contains_secret_family("AKIAIOSFODNN7EXAMPLE")
+    assert contains_secret_family("-----BEGIN PRIVATE KEY-----")
+    assert contains_secret_family("eyJhbGciOiJIUzI1NiJ9")
+    assert !contains_secret_family("cap:supercomputer:org:ce-net:run")
+    assert is_passkey_locked_action("Pay")
+    assert is_passkey_locked_action("SignLegal")
+    assert is_passkey_locked_action("PermanentDelete")
+    assert is_passkey_locked_action("ExternalSend")
+    assert !is_passkey_locked_action("ShardPlan")
+}
+
+test "deterministic planetary sharding conserves compute units and spreads across global contributors" {
+    let workers = sample_global_workers()
+    let spec = make_spec(
+        "cap:supercomputer:org:ce-net:run",
+        "ce://supercomputer/jobs/001",
+        WorkerTier.WasmMicro,
+        103,
+        4,
+        3,
+        500000,
+    )
+    let plan = plan_planetary_shards(spec, workers)?
+    assert plan.shard_count == 4
+    assert plan.replication_factor == 3
+    assert plan.quorum_threshold == 2
+    assert plan.assignments.len() == 12
+    assert plan.plan_cid.starts_with("blake3:")
+
+    let sum_r0: u64 = 0
+    for i in 0..plan.assignments.len() {
+        if plan.assignments[i].replica_index == 0 {
+            sum_r0 += plan.assignments[i].compute_units
+        }
+    }
+    assert sum_r0 == 103
+}
+
+test "replica diversity guarantees no two replicas of the same shard share a worker" {
+    let workers = sample_global_workers()
+    let spec = make_spec(
+        "cap:compute:mesh:research",
+        "ce://supercomputer/jobs/div",
+        WorkerTier.WasmMicro,
+        60,
+        5,
+        3,
+        500000,
+    )
+    let plan = plan_planetary_shards(spec, workers)?
+    for s in 0..5 {
+        let w0 = plan.assignments[s * 3].worker_id
+        let w1 = plan.assignments[s * 3 + 1].worker_id
+        let w2 = plan.assignments[s * 3 + 2].worker_id
+        assert w0 != w1
+        assert w1 != w2
+        assert w0 != w2
+    }
+}
+
+test "tier filtering admits only GPU clusters when GpuCluster tier is required" {
+    let workers = sample_global_workers()
+    let spec = make_spec(
+        "cap:compute:gpu:render",
+        "ce://supercomputer/jobs/gpu",
+        WorkerTier.GpuCluster,
+        20,
+        2,
+        2,
+        500000,
+    )
+    let plan = plan_planetary_shards(spec, workers)?
+    assert plan.assignments.len() == 4
+    for i in 0..plan.assignments.len() {
+        assert plan.assignments[i].worker_tier == WorkerTier.GpuCluster
+    }
+    assert tier_label(WorkerTier.GpuCluster) == "gpu-cluster"
+}
+
+test "fail-closed admission rejects unauthenticated caller grants" {
+    let workers = sample_global_workers()
+    let spec = make_spec(
+        "anonymous",
+        "ce://supercomputer/jobs/bad-auth",
+        WorkerTier.WasmMicro,
+        20,
+        2,
+        2,
+        500000,
+    )
+    let res = try plan_planetary_shards(spec, workers)
+    assert res.err() == .Some(SupercomputerError.Unauthenticated)
+}
+
+test "fail-closed admission rejects over-budget shard batches" {
+    let workers = sample_global_workers()
+    let spec = make_spec(
+        "cap:supercomputer:org:ce-net:run",
+        "ce://supercomputer/jobs/overbudget",
+        WorkerTier.WasmMicro,
+        1000,
+        4,
+        3,
+        500,
+    )
+    let res = try plan_planetary_shards(spec, workers)
+    assert res.err() == .Some(SupercomputerError.BudgetExceeded)
+}
+
+test "fail-closed admission rejects loopback callback URI leaks" {
+    let workers = sample_global_workers()
+    let spec = make_spec(
+        "cap:supercomputer:org:ce-net:run",
+        "http://127.0.0.1:7780/ce/supercomputer/cb",
+        WorkerTier.WasmMicro,
+        20,
+        2,
+        2,
+        500000,
+    )
+    let res = try plan_planetary_shards(spec, workers)
+    assert res.err() == .Some(SupercomputerError.LoopbackLeak)
+}
+
+test "byzantine 2-of-3 quorum passes cleanly with unanimous honest contributors" {
+    let workers = sample_global_workers()
+    let digest_ok = "blake3:${blake3_hex("verified-output-s0", 16)}"
+    let subs: Vec<ShardSubmission> = []
+    subs.push(ShardSubmission { shard_index: 0, worker_id: "node-stockholm-gpu-01", result_digest: digest_ok.clone(), elapsed_ms: 44 })
+    subs.push(ShardSubmission { shard_index: 0, worker_id: "node-nairobi-arm-02", result_digest: digest_ok.clone(), elapsed_ms: 61 })
+    subs.push(ShardSubmission { shard_index: 0, worker_id: "node-frankfurt-x86-03", result_digest: digest_ok.clone(), elapsed_ms: 52 })
+    let v = verify_byzantine_quorum(0, 2, subs, mut workers)?
+    assert v.status == QuorumStatus.Verified
+    assert v.accepted_digest == digest_ok
+    assert v.agreeing_workers.len() == 3
+    assert v.slashed_workers.len() == 0
+    assert v.slash_penalty_micro_usd == 0
+    let strict_digest = enforce_quorum_strict(v)?
+    assert strict_digest == digest_ok
+}
+
+test "byzantine 2-of-3 quorum catches rejects and slashes malicious public contributor" {
+    let workers = sample_global_workers()
+    let digest_honest = "blake3:${blake3_hex("truth-output-s0", 16)}"
+    let digest_fake = "blake3:${blake3_hex("forged-cheat-output-s0", 16)}"
+    let subs: Vec<ShardSubmission> = []
+    subs.push(ShardSubmission { shard_index: 0, worker_id: "node-stockholm-gpu-01", result_digest: digest_honest.clone(), elapsed_ms: 50 })
+    subs.push(ShardSubmission { shard_index: 0, worker_id: "node-nairobi-arm-02", result_digest: digest_honest.clone(), elapsed_ms: 63 })
+    subs.push(ShardSubmission { shard_index: 0, worker_id: "node-tokyo-wasm-04", result_digest: digest_fake, elapsed_ms: 9 })
+
+    let v = verify_byzantine_quorum(0, 2, subs, mut workers)?
+    assert v.status == QuorumStatus.VerifiedWithSlash
+    assert v.accepted_digest == digest_honest
+    assert v.agreeing_workers.len() == 2
+    assert v.slashed_workers.len() == 1
+    assert v.slashed_workers[0] == "node-tokyo-wasm-04"
+    assert v.slash_penalty_micro_usd == 7500000
+
+    assert workers[3].slashed
+    assert !workers[3].active
+    assert workers[3].stake_micro_usd == 7500000
+    assert workers[3].reputation_bps == 7220
+
+    let strict_res = try enforce_quorum_strict(v)
+    assert strict_res.err() == .Some(SupercomputerError.ContributorSlashed)
+}
+
+test "byzantine 3-way split with zero majority fails closed with QuorumMismatch" {
+    let workers = sample_global_workers()
+    let subs: Vec<ShardSubmission> = []
+    subs.push(ShardSubmission { shard_index: 0, worker_id: "node-stockholm-gpu-01", result_digest: "blake3:${blake3_hex("a", 16)}", elapsed_ms: 30 })
+    subs.push(ShardSubmission { shard_index: 0, worker_id: "node-nairobi-arm-02", result_digest: "blake3:${blake3_hex("b", 16)}", elapsed_ms: 32 })
+    subs.push(ShardSubmission { shard_index: 0, worker_id: "node-frankfurt-x86-03", result_digest: "blake3:${blake3_hex("c", 16)}", elapsed_ms: 35 })
+
+    let res = try verify_byzantine_quorum(0, 2, subs, mut workers)
+    assert res.err() == .Some(SupercomputerError.QuorumMismatch)
+}
+
+test "sybil duplicate worker submission on same shard fails closed" {
+    let workers = sample_global_workers()
+    let d = "blake3:${blake3_hex("dup", 16)}"
+    let subs: Vec<ShardSubmission> = []
+    subs.push(ShardSubmission { shard_index: 0, worker_id: "node-tokyo-wasm-04", result_digest: d.clone(), elapsed_ms: 10 })
+    subs.push(ShardSubmission { shard_index: 0, worker_id: "node-tokyo-wasm-04", result_digest: d.clone(), elapsed_ms: 11 })
+
+    let res = try verify_byzantine_quorum(0, 2, subs, mut workers)
+    assert res.err() == .Some(SupercomputerError.DuplicateSubmission)
+}
+
+test "checked integer micro-USD and KES revenue split conserves value and excludes slashed cheaters" {
+    let workers = sample_global_workers()
+    let spec = make_spec(
+        "cap:supercomputer:org:ce-net:run",
+        "ce://supercomputer/jobs/settle",
+        WorkerTier.WasmMicro,
+        40,
+        2,
+        3,
+        500000,
+    )
+    let plan = plan_planetary_shards(spec, workers)?
+    let d0 = "blake3:${blake3_hex("s0-ok", 16)}"
+    let d0_fake = "blake3:${blake3_hex("s0-cheat", 16)}"
+    let subs0: Vec<ShardSubmission> = []
+    subs0.push(ShardSubmission { shard_index: 0, worker_id: plan.assignments[0].worker_id.clone(), result_digest: d0.clone(), elapsed_ms: 40 })
+    subs0.push(ShardSubmission { shard_index: 0, worker_id: plan.assignments[1].worker_id.clone(), result_digest: d0.clone(), elapsed_ms: 42 })
+    subs0.push(ShardSubmission { shard_index: 0, worker_id: plan.assignments[2].worker_id.clone(), result_digest: d0_fake, elapsed_ms: 12 })
+    let v0 = verify_byzantine_quorum(0, 2, subs0, mut workers)?
+    let cheater = plan.assignments[2].worker_id.clone()
+
+    let verdicts: Vec<QuorumVerdict> = []
+    verdicts.push(v0)
+
+    let quote = settle_verified_job(plan, verdicts, false, "")?
+    assert quote.market_backend_uri == "ce://market"
+    assert quote.passkey_required
+    assert !quote.executed
+    assert quote.payouts.len() == 2
+    assert quote.gross_micro_usd == quote.worker_net_micro_usd + quote.protocol_fee_micro_usd
+    assert quote.total_micro_kes == (quote.gross_micro_usd * KES_PER_USD_X100) / 100
+    for i in 0..quote.payouts.len() {
+        assert quote.payouts[i].worker_id != cheater
+    }
+}
+
+test "Pay passkey lock blocks real settlement without hardware passkey ref and approves valid ref" {
+    let workers = sample_global_workers()
+    let spec = make_spec(
+        "cap:supercomputer:org:ce-net:run",
+        "ce://supercomputer/jobs/paylock",
+        WorkerTier.WasmMicro,
+        20,
+        1,
+        3,
+        500000,
+    )
+    let plan = plan_planetary_shards(spec, workers)?
+    let d = "blake3:${blake3_hex("pay-ok", 16)}"
+    let subs: Vec<ShardSubmission> = []
+    subs.push(ShardSubmission { shard_index: 0, worker_id: plan.assignments[0].worker_id.clone(), result_digest: d.clone(), elapsed_ms: 20 })
+    subs.push(ShardSubmission { shard_index: 0, worker_id: plan.assignments[1].worker_id.clone(), result_digest: d.clone(), elapsed_ms: 22 })
+    subs.push(ShardSubmission { shard_index: 0, worker_id: plan.assignments[2].worker_id.clone(), result_digest: d.clone(), elapsed_ms: 25 })
+    let v = verify_byzantine_quorum(0, 2, subs, mut workers)?
+    let verdicts: Vec<QuorumVerdict> = []
+    verdicts.push(v)
+
+    let blocked = try settle_verified_job(plan, verdicts, true, "")
+    assert blocked.err() == .Some(SupercomputerError.PasskeyRequired)
+
+    let settled = settle_verified_job(plan, verdicts, true, "passkey:Pay:touchid-leif-20261230-ok")?
+    assert settled.executed
+    assert !settled.passkey_required
+    assert settled.market_backend_uri == "ce://market"
+    assert settled.settlement_cid.starts_with("blake3:")
+    assert settled.gross_micro_usd == settled.worker_net_micro_usd + settled.protocol_fee_micro_usd
+}

@@ -1,0 +1,35 @@
+# OS & Editor artifacts
+.DS_Store
+._*
+*.swp
+*.swo
+*~
+
+# Blood / Rust / Build outputs
+.blood-store/
+target/
+build/
+dist/
+bin/
+*.o
+*.a
+*.so
+*.dylib
+*.log
+*.tmp
+
+# Python / Node caches
+__pycache__/
+*.pyc
+node_modules/
+
+# Secrets & local credentials
+.env
+.env.*
+*.pem
+*.key
+*.token
+scripts/render_supercomputer_plates.py
+
+# Pending port from Python/shell to Pure Blood/Rust (enforced by src-commit script gate)
+scripts/render_supercomputer_plates.py

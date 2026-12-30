@@ -1,0 +1,16 @@
+{
+  "schema": "ce.capability.manifest@1",
+  "protocol": "TRANA-CAP-CONTENT-1.0",
+  "cell": "cell:ce.supercomputer@1.0.0",
+  "kind": "trana.content.provider@1",
+  "provider_id": "cap:supercomputer",
+  "ce_uri": "ce://supercomputer",
+  "title": "CE-Net Global Supercomputer — Planetary Compute Scheduler & Byzantine Quorum Verifier",
+  "version": "1.0.0",
+  "engine": "pure-blood-0.0.26",
+  "license": "MIT OR Apache-2.0",
+  "required_cap": "net.scale:app:supercomputer",
+  "passkey_locks": ["Pay", "SignLegal", "PermanentDelete", "ExternalSend"],
+  "vault": "ce://approve",
+  "catalog_path": "/api/trana/catalog"
+}

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 72" width="380" height="72" fill="none" role="img" aria-labelledby="title">
+  <title id="title">CE-Net Primary Wordmark (Dark Surfaces)</title>
+  <!-- Mark on 64x64 optical box -->
+  <g transform="translate(4,4)">
+    <path d="M46.14 17.86A20 20 0 1 0 46.14 46.14" stroke="#E3E1DD" stroke-width="6.5" stroke-linecap="butt"/>
+    <rect x="25" y="27" width="10" height="10" fill="#F5A524"/>
+    <rect x="41" y="29" width="19" height="6" fill="#F5A524"/>
+  </g>
+  <!-- Wordmark -->
+  <text x="80" y="38" fill="#E3E1DD" font-family="Geist, Inter, 'DejaVu Sans', sans-serif" font-size="30" font-weight="700" letter-spacing="3.2">CE-NET</text>
+  <!-- Precision divider + sub-descriptor -->
+  <line x1="81" y1="47" x2="255" y2="47" stroke="#F5A524" stroke-width="1.5"/>
+  <text x="81" y="60" fill="#8A8F87" font-family="'Geist Mono', 'JetBrains Mono', 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="500" letter-spacing="1.9">CAPABILITY NETWORK // ce://</text>
+  <!-- Right corner stamp pill -->
+  <rect x="272" y="17" width="96" height="22" fill="#F5A524"/>
+  <text x="320" y="31.5" fill="#090909" text-anchor="middle" font-family="'Geist Mono', 'JetBrains Mono', 'DejaVu Sans Mono', monospace" font-size="10.5" font-weight="700" letter-spacing="1.2">ZERO HTTP</text>
+  <text x="368" y="60" fill="#5D625B" text-anchor="end" font-family="'Geist Mono', 'JetBrains Mono', 'DejaVu Sans Mono', monospace" font-size="8.5" letter-spacing="1.1">v1.0 · PQC</text>
+</svg>

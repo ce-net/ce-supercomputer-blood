@@ -1,0 +1,690 @@
+namespace ce_supercomputer
+
+pub const CELL_ID: str = "cell:ce.supercomputer@1.0.0"
+pub const SERVICE_NAME: str = "ce-supercomputer-blood"
+pub const PROTOCOL_TAG: str = "TRANA-CAP-CONTENT-1.0"
+pub const ENGINE_TAG: str = "pure-blood-0.0.26"
+pub const VERSION: str = "1.0.0"
+pub const LICENSE_SPDX: str = "MIT OR Apache-2.0"
+pub const MARKET_BACKEND_URI: str = "ce://market"
+
+pub const MAX_SHARDS: u64 = 128
+pub const MAX_REPLICATION: u64 = 5
+pub const MAX_BUDGET_MICRO_USD: u64 = 1000000000
+pub const KES_PER_USD_X100: u64 = 12950
+pub const PROTOCOL_FEE_BPS: u64 = 500
+pub const SLASH_REP_PENALTY_BPS: u64 = 2500
+
+@derive(std.Json, Eq, Copy)
+pub enum SupercomputerError {
+    Unauthenticated,
+    LoopbackLeak,
+    InvalidUri,
+    SecretLeak,
+    BudgetExceeded,
+    InvalidShardCount,
+    InvalidReplication,
+    InvalidComputeUnits,
+    NoEligibleWorkers,
+    InsufficientReplicaDiversity,
+    DuplicateSubmission,
+    QuorumMismatch,
+    ContributorSlashed,
+    PasskeyRequired,
+    ArithmeticOverflow,
+}
+
+@derive(std.Json, Eq, Copy)
+pub enum WorkerTier {
+    WasmMicro,
+    ArmMac,
+    LinuxX86,
+    GpuCluster,
+}
+
+@derive(std.Json, Eq, Copy)
+pub enum QuorumStatus {
+    Verified,
+    VerifiedWithSlash,
+    QuorumMismatch,
+}
+
+@derive(std.Json)
+pub struct WorkerNode {
+    pub node_id: str,
+    pub tier: WorkerTier,
+    pub geo_zone: str,
+    pub capability_uri: str,
+    pub latency_ms: u64,
+    pub price_micro_usd_per_cu: u64,
+    pub reputation_bps: u64,
+    pub stake_micro_usd: u64,
+    pub slashed: bool,
+    pub active: bool,
+}
+
+@derive(std.Json)
+pub struct JobSpec {
+    pub job_id: str,
+    pub caller_grant: str,
+    pub callback_uri: str,
+    pub workload_kind: str,
+    pub required_tier: WorkerTier,
+    pub compute_units: u64,
+    pub shard_count: u64,
+    pub replication_factor: u64,
+    pub max_budget_micro_usd: u64,
+}
+
+@derive(std.Json)
+pub struct ShardAssignment {
+    pub shard_index: u64,
+    pub replica_index: u64,
+    pub worker_id: str,
+    pub worker_tier: WorkerTier,
+    pub compute_units: u64,
+    pub est_micro_usd: u64,
+    pub est_micro_kes: u64,
+    pub input_cid: str,
+}
+
+@derive(std.Json)
+pub struct ShardPlan {
+    pub job_id: str,
+    pub workload_kind: str,
+    pub shard_count: u64,
+    pub replication_factor: u64,
+    pub quorum_threshold: u64,
+    pub total_compute_units: u64,
+    pub total_est_micro_usd: u64,
+    pub total_est_micro_kes: u64,
+    pub plan_cid: str,
+    pub assignments: Vec<ShardAssignment>,
+}
+
+@derive(std.Json)
+pub struct ShardSubmission {
+    pub shard_index: u64,
+    pub worker_id: str,
+    pub result_digest: str,
+    pub elapsed_ms: u64,
+}
+
+@derive(std.Json)
+pub struct QuorumVerdict {
+    pub shard_index: u64,
+    pub status: QuorumStatus,
+    pub accepted_digest: str,
+    pub agreeing_workers: Vec<str>,
+    pub slashed_workers: Vec<str>,
+    pub slash_penalty_micro_usd: u64,
+    pub proof_cid: str,
+}
+
+@derive(std.Json)
+pub struct PayoutLine {
+    pub worker_id: str,
+    pub verified_cu: u64,
+    pub micro_usd: u64,
+    pub micro_kes: u64,
+}
+
+@derive(std.Json)
+pub struct SettlementPlan {
+    pub job_id: str,
+    pub market_backend_uri: str,
+    pub gross_micro_usd: u64,
+    pub protocol_fee_micro_usd: u64,
+    pub worker_net_micro_usd: u64,
+    pub total_micro_kes: u64,
+    pub passkey_required: bool,
+    pub executed: bool,
+    pub settlement_cid: str,
+    pub payouts: Vec<PayoutLine>,
+}
+
+priv fn hex_nibble(n: u8) -> u8 {
+    if n < 10 { 48 + n } else { 87 + n }
+}
+
+pub fn blake3_hex(s: str, num_bytes: u64) -> str {
+    let raw = std.bytes.of_str(s)
+    let digest = std.hash.blake3(raw.view_of())
+    let limit = if num_bytes > 32 { 32 } else { num_bytes }
+    let out = std.bytes.Bytes.with_capacity(limit * 2)
+    for i in 0..limit {
+        let b = digest[i]
+        out.push_byte(hex_nibble(b >> 4))
+        out.push_byte(hex_nibble(b & 15))
+    }
+    out.to_str() catch { std.Malformed { .. } => "0000000000000000" }
+}
+
+pub fn checked_add_u64(a: u64, b: u64) -> u64 fails { SupercomputerError } {
+    if a > std.u64.MAX - b {
+        fail .ArithmeticOverflow
+    }
+    a + b
+}
+
+pub fn checked_mul_u64(a: u64, b: u64) -> u64 fails { SupercomputerError } {
+    if a != 0 && b > std.u64.MAX / a {
+        fail .ArithmeticOverflow
+    }
+    a * b
+}
+
+pub fn micro_usd_to_micro_kes(micro_usd: u64) -> u64 fails { SupercomputerError } {
+    let scaled = checked_mul_u64(micro_usd, KES_PER_USD_X100)?
+    scaled / 100
+}
+
+pub fn is_loopback_leak(s: str) -> bool {
+    s.contains("127.0.0.1")
+        || s.contains("localhost")
+        || s.contains("0.0.0.0")
+        || s.contains(":7780")
+        || s.contains("[::1]")
+}
+
+pub fn contains_secret_family(s: str) -> bool {
+    s.contains("sk-proj-")
+        || s.contains("sk-ant-")
+        || s.contains("ghp_")
+        || s.contains("glpat-")
+        || s.contains("AKIA")
+        || s.contains("xoxb-")
+        || s.contains("BEGIN PRIVATE KEY")
+        || s.contains("-----BEGIN RSA")
+        || s.contains("eyJhbGci")
+        || s.contains("AIzaSy")
+}
+
+pub fn is_passkey_locked_action(action: str) -> bool {
+    action == "Pay"
+        || action == "SignLegal"
+        || action == "PermanentDelete"
+        || action == "ExternalSend"
+}
+
+pub fn is_valid_ce_uri(uri: str) -> bool {
+    if uri.len() < 6 || uri.len() > 256 {
+        return false
+    }
+    if !uri.starts_with("ce://") {
+        return false
+    }
+    if is_loopback_leak(uri) {
+        return false
+    }
+    if uri.contains("..") || uri.contains("%2e") || uri.contains("%2E") || uri.contains("\\") {
+        return false
+    }
+    for i in 0..uri.len() {
+        let b = uri.byte(i)
+        if b <= 32 || b >= 127 {
+            return false
+        }
+    }
+    let slug_first = uri.byte(5)
+    (slug_first >= 97 && slug_first <= 122) || (slug_first >= 48 && slug_first <= 57)
+}
+
+pub fn tier_rank(t: WorkerTier) -> u64 {
+    match t {
+        .WasmMicro => 1,
+        .ArmMac => 2,
+        .LinuxX86 => 3,
+        .GpuCluster => 4,
+    }
+}
+
+pub fn tier_label(t: WorkerTier) -> str {
+    match t {
+        .WasmMicro => "wasm-micro",
+        .ArmMac => "arm-mac",
+        .LinuxX86 => "linux-x86",
+        .GpuCluster => "gpu-cluster",
+    }
+}
+
+pub fn is_valid_caller_grant(grant: str) -> bool {
+    if grant.len() < 16 || contains_secret_family(grant) {
+        return false
+    }
+    grant.starts_with("cap:compute:") || grant.starts_with("cap:supercomputer:")
+}
+
+pub fn is_valid_pay_passkey(passkey_ref: str) -> bool {
+    if passkey_ref.len() < 20 || contains_secret_family(passkey_ref) {
+        return false
+    }
+    passkey_ref.starts_with("passkey:Pay:") || passkey_ref.starts_with("webauthn:Pay:")
+}
+
+pub fn worker_rank_score(w: WorkerNode) -> u64 {
+    // Lower score is better: price weight + latency weight + reputation penalty (max 10000 bps)
+    let rep_clamped = if w.reputation_bps > 10000 { 10000 } else { w.reputation_bps }
+    let rep_penalty = (10000 - rep_clamped) * 2
+    let price_term = w.price_micro_usd_per_cu * 4
+    let latency_term = w.latency_ms * 15
+    price_term + latency_term + rep_penalty
+}
+
+priv fn sort_workers_by_rank(workers: Vec<WorkerNode>) -> Vec<WorkerNode> {
+    let ranked: Vec<WorkerNode> = []
+    for i in 0..workers.len() {
+        let w = workers[i]
+        ranked.push(WorkerNode {
+            node_id: w.node_id.clone(),
+            tier: w.tier,
+            geo_zone: w.geo_zone.clone(),
+            capability_uri: w.capability_uri.clone(),
+            latency_ms: w.latency_ms,
+            price_micro_usd_per_cu: w.price_micro_usd_per_cu,
+            reputation_bps: w.reputation_bps,
+            stake_micro_usd: w.stake_micro_usd,
+            slashed: w.slashed,
+            active: w.active,
+        })
+    }
+    let n = ranked.len()
+    let i: u64 = 0
+    while i < n {
+        let j: u64 = i + 1
+        while j < n {
+            let si = worker_rank_score(ranked[i])
+            let sj = worker_rank_score(ranked[j])
+            let swap = if sj < si {
+                true
+            } else if sj == si {
+                ranked[j].node_id < ranked[i].node_id
+            } else {
+                false
+            }
+            if swap {
+                let tmp = WorkerNode {
+                    node_id: ranked[i].node_id.clone(),
+                    tier: ranked[i].tier,
+                    geo_zone: ranked[i].geo_zone.clone(),
+                    capability_uri: ranked[i].capability_uri.clone(),
+                    latency_ms: ranked[i].latency_ms,
+                    price_micro_usd_per_cu: ranked[i].price_micro_usd_per_cu,
+                    reputation_bps: ranked[i].reputation_bps,
+                    stake_micro_usd: ranked[i].stake_micro_usd,
+                    slashed: ranked[i].slashed,
+                    active: ranked[i].active,
+                }
+                ranked[i] = WorkerNode {
+                    node_id: ranked[j].node_id.clone(),
+                    tier: ranked[j].tier,
+                    geo_zone: ranked[j].geo_zone.clone(),
+                    capability_uri: ranked[j].capability_uri.clone(),
+                    latency_ms: ranked[j].latency_ms,
+                    price_micro_usd_per_cu: ranked[j].price_micro_usd_per_cu,
+                    reputation_bps: ranked[j].reputation_bps,
+                    stake_micro_usd: ranked[j].stake_micro_usd,
+                    slashed: ranked[j].slashed,
+                    active: ranked[j].active,
+                }
+                ranked[j] = tmp
+            }
+            j += 1
+        }
+        i += 1
+    }
+    ranked
+}
+
+pub fn plan_planetary_shards(spec: JobSpec, workers: Vec<WorkerNode>) -> ShardPlan fails { SupercomputerError } {
+    if !is_valid_caller_grant(spec.caller_grant) {
+        fail .Unauthenticated
+    }
+    if contains_secret_family(spec.job_id) || contains_secret_family(spec.workload_kind) || contains_secret_family(spec.callback_uri) {
+        fail .SecretLeak
+    }
+    if is_loopback_leak(spec.callback_uri) {
+        fail .LoopbackLeak
+    }
+    if !is_valid_ce_uri(spec.callback_uri) {
+        fail .InvalidUri
+    }
+    if spec.shard_count == 0 || spec.shard_count > MAX_SHARDS {
+        fail .InvalidShardCount
+    }
+    if spec.replication_factor == 0 || spec.replication_factor > MAX_REPLICATION {
+        fail .InvalidReplication
+    }
+    if spec.compute_units == 0 || spec.compute_units < spec.shard_count {
+        fail .InvalidComputeUnits
+    }
+    let effective_cap = if spec.max_budget_micro_usd > MAX_BUDGET_MICRO_USD {
+        MAX_BUDGET_MICRO_USD
+    } else {
+        spec.max_budget_micro_usd
+    }
+
+    let req_rank = tier_rank(spec.required_tier)
+    let eligible: Vec<WorkerNode> = []
+    for i in 0..workers.len() {
+        let w = workers[i]
+        if w.active && !w.slashed && tier_rank(w.tier) >= req_rank {
+            if is_loopback_leak(w.capability_uri) {
+                fail .LoopbackLeak
+            }
+            if !is_valid_ce_uri(w.capability_uri) {
+                fail .InvalidUri
+            }
+            eligible.push(WorkerNode {
+                node_id: w.node_id.clone(),
+                tier: w.tier,
+                geo_zone: w.geo_zone.clone(),
+                capability_uri: w.capability_uri.clone(),
+                latency_ms: w.latency_ms,
+                price_micro_usd_per_cu: w.price_micro_usd_per_cu,
+                reputation_bps: w.reputation_bps,
+                stake_micro_usd: w.stake_micro_usd,
+                slashed: w.slashed,
+                active: w.active,
+            })
+        }
+    }
+    if eligible.len() == 0 {
+        fail .NoEligibleWorkers
+    }
+    if eligible.len() < spec.replication_factor {
+        fail .InsufficientReplicaDiversity
+    }
+
+    let ranked = sort_workers_by_rank(eligible)
+    let pool_len = ranked.len()
+    let base_cu = spec.compute_units / spec.shard_count
+    let rem_cu = spec.compute_units % spec.shard_count
+
+    let assignments: Vec<ShardAssignment> = []
+    let total_est_micro_usd: u64 = 0
+    let sig_buf = std.bytes.Bytes.with_capacity(256)
+    sig_buf.push_str("ce-supercomputer-plan|${spec.job_id}|${spec.workload_kind}|${spec.shard_count}|${spec.replication_factor}")
+
+    for s in 0..spec.shard_count {
+        let shard_cu = if s < rem_cu { base_cu + 1 } else { base_cu }
+        for r in 0..spec.replication_factor {
+            let w_idx = (s + r) % pool_len
+            let w = ranked[w_idx]
+            let cost_usd = checked_mul_u64(shard_cu, w.price_micro_usd_per_cu)?
+            let cost_kes = micro_usd_to_micro_kes(cost_usd)?
+            total_est_micro_usd = checked_add_u64(total_est_micro_usd, cost_usd)?
+            if total_est_micro_usd > effective_cap {
+                fail .BudgetExceeded
+            }
+            let cid = "blake3:${blake3_hex("shard|${spec.job_id}|$s|$r|${w.node_id}|$shard_cu", 16)}"
+            sig_buf.push_str("|$s:$r:${w.node_id}:$shard_cu:$cost_usd")
+            assignments.push(ShardAssignment {
+                shard_index: s,
+                replica_index: r,
+                worker_id: w.node_id.clone(),
+                worker_tier: w.tier,
+                compute_units: shard_cu,
+                est_micro_usd: cost_usd,
+                est_micro_kes: cost_kes,
+                input_cid: cid,
+            })
+        }
+    }
+
+    let total_est_micro_kes = micro_usd_to_micro_kes(total_est_micro_usd)?
+    let quorum_threshold = (spec.replication_factor / 2) + 1
+    let sig_str = sig_buf.to_str() catch { std.Malformed { .. } => spec.job_id.clone() }
+    let plan_cid = "blake3:${blake3_hex(sig_str, 16)}"
+
+    ShardPlan {
+        job_id: spec.job_id.clone(),
+        workload_kind: spec.workload_kind.clone(),
+        shard_count: spec.shard_count,
+        replication_factor: spec.replication_factor,
+        quorum_threshold: quorum_threshold,
+        total_compute_units: spec.compute_units,
+        total_est_micro_usd: total_est_micro_usd,
+        total_est_micro_kes: total_est_micro_kes,
+        plan_cid: plan_cid,
+        assignments: assignments,
+    }
+}
+
+pub fn verify_byzantine_quorum(
+    shard_index: u64,
+    quorum_needed: u64,
+    submissions: Vec<ShardSubmission>,
+    mut workers: Vec<WorkerNode>,
+) -> QuorumVerdict fails { SupercomputerError } {
+    if quorum_needed == 0 || submissions.len() < quorum_needed {
+        fail .QuorumMismatch
+    }
+    // Reject duplicate worker submissions (Sybil guard) & invalid digests
+    let seen_workers: Vec<str> = []
+    for i in 0..submissions.len() {
+        let sub = submissions[i]
+        if sub.shard_index != shard_index || !sub.result_digest.starts_with("blake3:") || sub.result_digest.len() < 15 {
+            fail .QuorumMismatch
+        }
+        if seen_workers.contains(sub.worker_id) {
+            fail .DuplicateSubmission
+        }
+        seen_workers.push(sub.worker_id.clone())
+    }
+
+    // Tally BLAKE3 digests deterministically
+    let best_digest = ""
+    let best_count: u64 = 0
+    for i in 0..submissions.len() {
+        let cand = submissions[i].result_digest
+        let count: u64 = 0
+        for j in 0..submissions.len() {
+            if submissions[j].result_digest == cand {
+                count += 1
+            }
+        }
+        if count > best_count {
+            best_count = count
+            best_digest = cand.clone()
+        }
+    }
+
+    if best_count < quorum_needed || best_digest.is_empty() {
+        fail .QuorumMismatch
+    }
+
+    let agreeing: Vec<str> = []
+    let slashed: Vec<str> = []
+    let total_slash_micro_usd: u64 = 0
+
+    for i in 0..submissions.len() {
+        let sub = submissions[i]
+        if sub.result_digest == best_digest {
+            agreeing.push(sub.worker_id.clone())
+        } else {
+            slashed.push(sub.worker_id.clone())
+            for w_idx in 0..workers.len() {
+                if workers[w_idx].node_id == sub.worker_id {
+                    let half_stake = workers[w_idx].stake_micro_usd / 2
+                    let new_stake = workers[w_idx].stake_micro_usd - half_stake
+                    let new_rep = if workers[w_idx].reputation_bps > SLASH_REP_PENALTY_BPS {
+                        workers[w_idx].reputation_bps - SLASH_REP_PENALTY_BPS
+                    } else {
+                        0
+                    }
+                    workers[w_idx].slashed = true
+                    workers[w_idx].active = false
+                    workers[w_idx].stake_micro_usd = new_stake
+                    workers[w_idx].reputation_bps = new_rep
+                    total_slash_micro_usd = checked_add_u64(total_slash_micro_usd, half_stake)?
+                }
+            }
+        }
+    }
+
+    let status = if slashed.len() > 0 { QuorumStatus.VerifiedWithSlash } else { QuorumStatus.Verified }
+    let proof_cid = "blake3:${blake3_hex("quorum|$shard_index|$best_digest|${agreeing.len()}|${slashed.len()}", 16)}"
+
+    QuorumVerdict {
+        shard_index: shard_index,
+        status: status,
+        accepted_digest: best_digest,
+        agreeing_workers: agreeing,
+        slashed_workers: slashed,
+        slash_penalty_micro_usd: total_slash_micro_usd,
+        proof_cid: proof_cid,
+    }
+}
+
+pub fn enforce_quorum_strict(verdict: QuorumVerdict) -> str fails { SupercomputerError } {
+    match verdict.status {
+        .Verified => verdict.accepted_digest.clone(),
+        .VerifiedWithSlash => fail .ContributorSlashed,
+        .QuorumMismatch => fail .QuorumMismatch,
+    }
+}
+
+pub fn settle_verified_job(
+    plan: ShardPlan,
+    verdicts: Vec<QuorumVerdict>,
+    execute_real_payout: bool,
+    pay_passkey_ref: str,
+) -> SettlementPlan fails { SupercomputerError } {
+    if execute_real_payout && !is_valid_pay_passkey(pay_passkey_ref) {
+        fail .PasskeyRequired
+    }
+
+    let worker_ids: Vec<str> = []
+    let worker_cu: Vec<u64> = []
+    let worker_gross: Vec<u64> = []
+    let gross_total: u64 = 0
+
+    for v_idx in 0..verdicts.len() {
+        let v = verdicts[v_idx]
+        if v.status == QuorumStatus.QuorumMismatch {
+            fail .QuorumMismatch
+        }
+        for a_idx in 0..plan.assignments.len() {
+            let a = plan.assignments[a_idx]
+            if a.shard_index == v.shard_index && v.agreeing_workers.contains(a.worker_id) {
+                gross_total = checked_add_u64(gross_total, a.est_micro_usd)?
+                let found_idx: u64 = worker_ids.len()
+                for k in 0..worker_ids.len() {
+                    if worker_ids[k] == a.worker_id {
+                        found_idx = k
+                    }
+                }
+                if found_idx == worker_ids.len() {
+                    worker_ids.push(a.worker_id.clone())
+                    worker_cu.push(a.compute_units)
+                    worker_gross.push(a.est_micro_usd)
+                } else {
+                    worker_cu[found_idx] = checked_add_u64(worker_cu[found_idx], a.compute_units)?
+                    worker_gross[found_idx] = checked_add_u64(worker_gross[found_idx], a.est_micro_usd)?
+                }
+            }
+        }
+    }
+
+    let _fee_check = checked_mul_u64(gross_total, PROTOCOL_FEE_BPS)?
+
+    let payouts: Vec<PayoutLine> = []
+    let allocated_net: u64 = 0
+    for k in 0..worker_ids.len() {
+        let g = worker_gross[k]
+        let share_fee = checked_mul_u64(g, PROTOCOL_FEE_BPS)? / 10000
+        let net_usd = g - share_fee
+        allocated_net = checked_add_u64(allocated_net, net_usd)?
+        let net_kes = micro_usd_to_micro_kes(net_usd)?
+        payouts.push(PayoutLine {
+            worker_id: worker_ids[k].clone(),
+            verified_cu: worker_cu[k],
+            micro_usd: net_usd,
+            micro_kes: net_kes,
+        })
+    }
+
+    // Absorb integer truncation remainder into protocol fee so gross == worker_net + protocol_fee exactly
+    let final_protocol_fee = gross_total - allocated_net
+    let total_kes = micro_usd_to_micro_kes(gross_total)?
+    let cid = "blake3:${blake3_hex("settle|${plan.job_id}|$gross_total|$allocated_net|$final_protocol_fee|$execute_real_payout", 16)}"
+
+    SettlementPlan {
+        job_id: plan.job_id.clone(),
+        market_backend_uri: MARKET_BACKEND_URI,
+        gross_micro_usd: gross_total,
+        protocol_fee_micro_usd: final_protocol_fee,
+        worker_net_micro_usd: allocated_net,
+        total_micro_kes: total_kes,
+        passkey_required: !execute_real_payout,
+        executed: execute_real_payout,
+        settlement_cid: cid,
+        payouts: payouts,
+    }
+}
+
+pub fn sample_global_workers() -> Vec<WorkerNode> {
+    let ws: Vec<WorkerNode> = []
+    ws.push(WorkerNode {
+        node_id: "node-stockholm-gpu-01",
+        tier: WorkerTier.GpuCluster,
+        geo_zone: "eu-north-se",
+        capability_uri: "ce://compute-market/nodes/stockholm-gpu-01",
+        latency_ms: 11,
+        price_micro_usd_per_cu: 180,
+        reputation_bps: 9950,
+        stake_micro_usd: 50000000,
+        slashed: false,
+        active: true,
+    })
+    ws.push(WorkerNode {
+        node_id: "node-nairobi-arm-02",
+        tier: WorkerTier.ArmMac,
+        geo_zone: "af-east-ke",
+        capability_uri: "ce://compute-market/nodes/nairobi-arm-02",
+        latency_ms: 42,
+        price_micro_usd_per_cu: 110,
+        reputation_bps: 9880,
+        stake_micro_usd: 25000000,
+        slashed: false,
+        active: true,
+    })
+    ws.push(WorkerNode {
+        node_id: "node-frankfurt-x86-03",
+        tier: WorkerTier.LinuxX86,
+        geo_zone: "eu-central-de",
+        capability_uri: "ce://compute-market/nodes/frankfurt-x86-03",
+        latency_ms: 18,
+        price_micro_usd_per_cu: 140,
+        reputation_bps: 9910,
+        stake_micro_usd: 40000000,
+        slashed: false,
+        active: true,
+    })
+    ws.push(WorkerNode {
+        node_id: "node-tokyo-wasm-04",
+        tier: WorkerTier.WasmMicro,
+        geo_zone: "ap-northeast-jp",
+        capability_uri: "ce://compute-market/nodes/tokyo-wasm-04",
+        latency_ms: 68,
+        price_micro_usd_per_cu: 75,
+        reputation_bps: 9720,
+        stake_micro_usd: 15000000,
+        slashed: false,
+        active: true,
+    })
+    ws.push(WorkerNode {
+        node_id: "node-sf-gpu-05",
+        tier: WorkerTier.GpuCluster,
+        geo_zone: "us-west-ca",
+        capability_uri: "ce://compute-market/nodes/sf-gpu-05",
+        latency_ms: 54,
+        price_micro_usd_per_cu: 195,
+        reputation_bps: 9890,
+        stake_micro_usd: 60000000,
+        slashed: false,
+        active: true,
+    })
+    ws
+}

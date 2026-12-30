@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-labelledby="title">
+  <title id="title">ce://market Mark</title>
+  <!-- 2x2 capability exchange matrix with notched lock corners -->
+  <!-- Top-left: verified installed capability block -->
+  <path d="M12 12H29V29H12V12Z" fill="#E3E1DD"/>
+  <!-- Top-right: live marketable bundle (Signal Jade with aperture cut) -->
+  <path d="M35 12H46L52 18V29H35V12Z" fill="#9BD16B"/>
+  <!-- Bottom-left: open contributor slot (frame) -->
+  <path d="M15.25 38.25H25.75V48.75H15.25V38.25Z" stroke="#9BD16B" stroke-width="6.5"/>
+  <!-- Bottom-right: escrow / PQC settlement bracket -->
+  <path d="M35 35H52V46L46 52H35V35Z" fill="#E3E1DD"/>
+  <!-- Central exchange notch -->
+  <rect x="30.5" y="30.5" width="3" height="3" fill="#F5A524"/>
+</svg>

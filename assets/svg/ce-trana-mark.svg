@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-labelledby="title">
+  <title id="title">ce://trana Mark</title>
+  <!-- Geometric crane (trana) in flight: twin folded wings + quorum diamond -->
+  <!-- Left wing (leading archival bone plane) -->
+  <polygon points="8,18 29,34 22,50 18,34" fill="#E3E1DD"/>
+  <!-- Right wing (primary terracotta trust plane) -->
+  <polygon points="56,18 35,34 42,50 46,34" fill="#EBA48C"/>
+  <!-- Upper meridian chevron / forward beak vector -->
+  <polygon points="32,9 41,25 32,20 23,25" fill="#E3E1DD"/>
+  <!-- Central quorum / verifiable vote diamond -->
+  <polygon points="32,24 39,33 32,42 25,33" fill="#AB5945"/>
+  <rect x="30" y="31" width="4" height="4" fill="#E3E1DD"/>
+</svg>
